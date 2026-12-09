@@ -70,3 +70,17 @@ def test_purge_expired(pg_store):
     with psycopg.connect(DSN, autocommit=True) as conn:
         conn.execute("UPDATE results SET expires_at = now() - interval '1 second'")
     assert pg_store.purge_expired() == 1
+
+
+def test_ensure_schema_creates_missing_tables_and_is_idempotent():
+    import psycopg
+
+    from db import PostgresStore
+
+    with psycopg.connect(DSN, autocommit=True) as conn:
+        conn.execute("DROP TABLE IF EXISTS couple_sessions, results")
+    store = PostgresStore(DSN)
+    store.ensure_schema()
+    store.ensure_schema()
+    store.save_result("schemaschema", None, ["Evet"], {"tip_adi": "X"})
+    assert store.get_shared("schemaschema") is not None

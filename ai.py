@@ -168,8 +168,12 @@ class FakeAnalyzer:
         )
 
 
-def create_analyzer() -> Analyzer:
+def create_analyzer() -> Analyzer | None:
+    """Sunucu analizcisi. Sunucuda anahtar yoksa None: ziyaretçi kendi anahtarını girer."""
     if os.getenv("AI_FAKE") == "1":
         log.warning("AI_FAKE=1: Gemini yerine sabit örnek analiz kullanılıyor.")
         return FakeAnalyzer()
-    return GeminiAnalyzer()
+    if os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY"):
+        return GeminiAnalyzer()
+    log.info("Sunucuda Gemini anahtarı yok: analiz için ziyaretçi kendi anahtarını girer.")
+    return None

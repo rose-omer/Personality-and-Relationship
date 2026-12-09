@@ -10,9 +10,12 @@ import os
 import threading
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any, Literal, Protocol
 
 log = logging.getLogger(__name__)
+
+SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
 
 RESULT_TTL = timedelta(days=30)
 COUPLE_TTL = timedelta(days=7)
@@ -219,6 +222,10 @@ class PostgresStore:
         except psycopg.Error as exc:
             raise StoreError(type(exc).__name__) from exc
 
+    def ensure_schema(self) -> None:
+        """schema.sql'i uygular. Dosya yalnız IF NOT EXISTS içerir; her açılışta güvenle çalışır."""
+        self._run(SCHEMA_PATH.read_text(encoding="utf-8"))
+
     @staticmethod
     def _json(value):
         from psycopg.types.json import Jsonb
@@ -317,6 +324,12 @@ class PostgresStore:
 def create_store() -> Store:
     dsn = os.getenv("DATABASE_URL")
     if dsn:
-        return PostgresStore(dsn)
+        store = PostgresStore(dsn)
+        # Ücretsiz Render planında ön-yayın komutu yok: eksik tablolar açılışta kurulur.
+        try:
+            store.ensure_schema()
+        except StoreError as exc:
+            log.error("Şema uygulanamadı (%s); veritabanı işlemleri hata verebilir.", exc)
+        return store
     log.warning("DATABASE_URL tanımsız: veriler bellekte tutulur ve yeniden başlatmada silinir.")
     return MemoryStore()

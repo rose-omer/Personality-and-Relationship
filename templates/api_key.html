@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_api_key.html" import key_steps, key_field %}
+{% block title %}Gemini anahtarı · Kişilik ve İlişki{% endblock %}
+{% block meta %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<div class="page stack">
+  <h1>Kendi Gemini anahtarını kullan</h1>
+  <p class="lead">Analizi Google Gemini yapar. Bu demo kendi anahtarını paylaşmaz; analiz için senin ücretsiz anahtarın gerekir. Almak iki dakika sürer.</p>
+
+  {{ key_steps() }}
+
+  <form method="post" action="{{ url_for('main.api_key') }}" class="stack" novalidate data-once>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="sonra" value="{{ target }}">
+    {{ key_field(error) }}
+    <div class="btn-row">
+      <button class="btn btn--primary" type="submit" data-busy="Kaydediliyor"><span>Kaydet ve devam et</span></button>
+      <a class="btn" href="{{ url_for('main.index') }}">Ana sayfaya dön</a>
+    </div>
+  </form>
+
+  {% if has_key %}
+  <form method="post" action="{{ url_for('main.api_key_delete') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <p class="small">Bu tarayıcıda kayıtlı bir anahtarın var.</p>
+    <button class="btn btn--quiet" type="submit">Anahtarı sil</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

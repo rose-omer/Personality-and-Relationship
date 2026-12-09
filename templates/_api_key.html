@@ -1,0 +1,20 @@
+{% from "_icons.html" import icon %}
+{#- Ziyaretçinin kendi Gemini anahtarı: alan ve nereden alınacağı. -#}
+{% macro key_steps() %}
+<ol class="small key-steps">
+  <li><a class="link-target" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">aistudio.google.com/apikey</a> adresini aç ve Google hesabınla giriş yap.</li>
+  <li><strong>Create API key</strong> (API anahtarı oluştur) düğmesine bas.</li>
+  <li>Çıkan anahtarı (genelde <code>AIza</code> ile başlar) kopyala ve aşağıya yapıştır.</li>
+</ol>
+<p class="small muted">Ücretsiz katman bu test için yeterli; ödeme bilgisi gerekmez. Anahtar yalnız bu tarayıcının oturum çerezinde durur, sunucuya ya da veritabanına yazılmaz. Tarayıcıyı kapatınca silinir.</p>
+{% endmacro %}
+
+{% macro key_field(error=None, required=True) %}
+<div class="field">
+  <label for="gemini_key">Gemini API anahtarın</label>
+  <input class="input" id="gemini_key" name="gemini_key" type="password" autocomplete="off" spellcheck="false"
+         maxlength="200" placeholder="AIza…" {% if required %}required{% endif %}
+         {% if error %}aria-invalid="true" aria-describedby="gemini_key-error"{% endif %}>
+  {% if error %}<p class="field-error" id="gemini_key-error">{{ icon("alert") }}<span>{{ error }}</span></p>{% endif %}
+</div>
+{% endmacro %}

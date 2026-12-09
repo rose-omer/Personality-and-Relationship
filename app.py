@@ -30,7 +30,7 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 import og_image
-from ai import AnalysisError, Analyzer, create_analyzer
+from ai import AnalysisError, Analyzer, GeminiAnalyzer, create_analyzer
 from db import CoupleSession, Store, StoreError, create_store
 from models import AXIS_LABELS
 
@@ -40,6 +40,9 @@ ANALYSIS_LIMIT = "5/minute;50/day"
 SHARE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{12}$")
 USERS = ("user1", "user2")
 OWNED_MAX = 20
+# Google AI Studio anahtarı: harf, rakam, - ve _ (bugün "AIza" ile başlar ve 39 karakterdir).
+API_KEY_RE = re.compile(r"^[A-Za-z0-9_-]{20,200}$")
+API_KEY_SESSION = "gemini_key"
 
 with open(BASE_DIR / "questions.json", encoding="utf-8") as f:
     QUESTIONS: list[dict[str, Any]] = json.load(f)
@@ -92,8 +95,33 @@ def store() -> Store:
     return current_app.extensions["store"]
 
 
-def analyzer() -> Analyzer:
+def analyzer() -> Analyzer | None:
+    """Ziyaretçinin anahtarı varsa onunla, yoksa sunucu analizcisiyle çalışır.
+
+    Sunucuda anahtar yoksa ve ziyaretçi de girmediyse None döner.
+    """
+    key = session.get(API_KEY_SESSION)
+    if key:
+        return GeminiAnalyzer(api_key=key)
     return current_app.extensions["analyzer"]
+
+
+def take_api_key(form) -> str | None:
+    """Formda anahtar varsa doğrular ve tarayıcı oturumuna yazar. Hata mesajı döner."""
+    key = (form.get("gemini_key") or "").strip()
+    if not key:
+        return None
+    if not API_KEY_RE.match(key):
+        return "Bu bir Gemini API anahtarına benzemiyor. AI Studio'daki anahtarı yapıştır."
+    session[API_KEY_SESSION] = key
+    return None
+
+
+def safe_next(target: str | None) -> str:
+    """Yalnız bu sitedeki bir yola dön (açık yönlendirme olmasın)."""
+    if target and target.startswith("/") and not target.startswith("//") and "\\" not in target:
+        return target
+    return url_for("main.index")
 
 
 def new_share_id() -> str:
@@ -125,8 +153,13 @@ def run_couple_analysis(couple_id: str) -> None:
     couple = store().get_couple(couple_id)
     if couple is None or couple.answers1 is None or couple.answers2 is None:
         return
+    current = analyzer()
+    if current is None:
+        # Anahtar yok: oturum "hata" olur; hata sayfası anahtar alanıyla tekrar denetir.
+        store().finish_analysis(couple_id, None, None)
+        return
     try:
-        result = analyzer().analyze_couple(
+        result = current.analyze_couple(
             couple.name1, qa_pairs(couple.answers1), couple.name2, qa_pairs(couple.answers2)
         )
     except AnalysisError:
@@ -168,8 +201,38 @@ def privacy():
     return render_template("privacy.html")
 
 
+@bp.route("/anahtar", methods=["GET", "POST"])
+def api_key():
+    target = safe_next(request.values.get("sonra"))
+    error = None
+    if request.method == "POST":
+        if not (request.form.get("gemini_key") or "").strip():
+            error = "Anahtar alanı boş. AI Studio'dan kopyaladığın anahtarı yapıştır."
+        else:
+            error = take_api_key(request.form)
+        if error is None:
+            flash("Anahtar bu tarayıcıya kaydedildi.")
+            return redirect(target, code=303)
+    return render_template(
+        "api_key.html",
+        error=error,
+        target=target,
+        has_key=bool(session.get(API_KEY_SESSION)),
+        server_key=current_app.extensions["analyzer"] is not None,
+    ), (400 if error else 200)
+
+
+@bp.post("/anahtar/sil")
+def api_key_delete():
+    session.pop(API_KEY_SESSION, None)
+    flash("Anahtar bu tarayıcıdan silindi.")
+    return redirect(url_for("main.api_key"), code=303)
+
+
 @bp.get("/test/single")
 def test_single():
+    if analyzer() is None:
+        return redirect(url_for("main.api_key", sonra=request.path))
     return render_quiz("single")[0]
 
 
@@ -185,16 +248,24 @@ def test_single_post():
             "single", 400, errors=exc.errors, selected=request.form, nickname=nickname
         )
 
+    key_error = take_api_key(request.form)
+    current = analyzer()
     try:
-        result = analyzer().analyze_single(qa_pairs(answers), nickname)
+        if key_error or current is None:
+            raise AnalysisError("Gemini anahtarı yok")
+        result = current.analyze_single(qa_pairs(answers), nickname)
     except AnalysisError:
-        current_app.logger.exception("Tekli analiz üretilemedi")
+        if current is not None and not key_error:
+            current_app.logger.exception("Tekli analiz üretilemedi")
         return render_template(
             "analysis_error.html",
             mode="single",
             answers=dict(zip((q["id"] for q in QUESTIONS), answers, strict=True)),
             nickname=nickname or "",
             show_name=show_name,
+            needs_key=current is None or bool(key_error),
+            key_error=key_error,
+            has_key=bool(session.get(API_KEY_SESSION)),
         ), 503
 
     share_id = new_share_id()
@@ -302,7 +373,14 @@ def analyze_couple():
         remember_owned(couple.share_id)
         return redirect(url_for("main.shared_result", share_id=couple.share_id))
     if couple.status == "hata":
-        return render_template("analysis_error.html", mode="couple", session_id=couple.id), 503
+        return render_template(
+            "analysis_error.html",
+            mode="couple",
+            session_id=couple.id,
+            needs_key=analyzer() is None,
+            key_error=None,
+            has_key=bool(session.get(API_KEY_SESSION)),
+        ), 503
     return render_template(
         "wait.html",
         name=None,
@@ -317,6 +395,12 @@ def analyze_couple():
 @limiter.limit(ANALYSIS_LIMIT)
 def analyze_couple_retry():
     couple = load_couple(request.form.get("session_id", ""))
+    key_error = take_api_key(request.form)
+    if key_error:
+        flash(key_error)
+        return redirect(url_for("main.analyze_couple", session_id=couple.id), code=303)
+    if analyzer() is None:
+        return redirect(url_for("main.analyze_couple", session_id=couple.id), code=303)
     if store().claim_analysis(couple.id):
         run_couple_analysis(couple.id)
     return redirect(url_for("main.analyze_couple", session_id=couple.id), code=303)

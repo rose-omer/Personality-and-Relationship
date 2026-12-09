@@ -1,4 +1,5 @@
 # Render Blueprint. Yalnız ayar dosyası; deploy bu dosyadan elle başlatılır.
+# GEMINI_API_KEY bilerek yok: ziyaretçi kendi anahtarını /anahtar sayfasından girer.
 services:
   - type: web
     name: personality-and-relationship
@@ -12,7 +13,5 @@ services:
         value: gemini-3.5-flash-lite
       - key: SECRET_KEY
         generateValue: true
-      - key: GEMINI_API_KEY
-        sync: false
       - key: DATABASE_URL
         sync: false

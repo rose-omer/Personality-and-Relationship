@@ -99,7 +99,8 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/002_results_and_couple_ses
 `render.yaml` servis ayarlarını taşır. Panodan elle kurulan mevcut serviste şunları güncelle:
 
 - Başlatma komutu: `gunicorn "app:create_app()" --workers 1 --threads 4 --timeout 60`
-- Ortam değişkenleri: `SECRET_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.5-flash-lite`, `DATABASE_URL`
+- Ortam değişkenleri: `SECRET_KEY`, `GEMINI_MODEL=gemini-3.5-flash-lite`, `DATABASE_URL`
+- Canlı demoda sunucu Gemini anahtarı yok: ziyaretçi kendi ücretsiz anahtarını `/anahtar` sayfasından girer (anahtar yalnız tarayıcı oturumunda durur). `GEMINI_API_KEY` tanımlanırsa herkes için sunucu anahtarı kullanılır.
 - `GEMINI_API_KEY` ve `GOOGLE_API_KEY` birlikte tanımlanırsa `GOOGLE_API_KEY` kazanır; yalnız birini tanımla.
 - Python sürümü `.python-version` dosyasından okunur (`3.13`).
 

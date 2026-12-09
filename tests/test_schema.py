@@ -122,4 +122,7 @@ def test_fake_backend_selected_by_env(monkeypatch):
     monkeypatch.setenv("AI_FAKE", "1")
     assert isinstance(ai.create_analyzer(), ai.FakeAnalyzer)
     monkeypatch.delenv("AI_FAKE")
+    # Sunucuda anahtar yoksa analizci yok: ziyaretçi kendi anahtarını girer.
+    assert ai.create_analyzer() is None
+    monkeypatch.setenv("GEMINI_API_KEY", "sunucu-anahtari")
     assert isinstance(ai.create_analyzer(), GeminiAnalyzer)

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
+{% from "_api_key.html" import key_steps, key_field %}
 {% block title %}Analiz yapılamadı · Kişilik ve İlişki{% endblock %}
 {% block meta %}<meta name="robots" content="noindex">{% endblock %}
 {% block body_class %}{{ "theme-couple" if mode == "couple" else "" }}{% endblock %}
@@ -17,31 +18,44 @@
       {% endif %}
     </g>
   </svg>
-  <h1>Analiz şu an yapılamadı</h1>
+  <h1>{{ "Analiz için Gemini anahtarı gerekli" if needs_key else "Analiz şu an yapılamadı" }}</h1>
   {% if mode == "couple" %}
+    {% if needs_key %}
+    <p class="lead mt-4">Cevaplarınız kaydedildi. Bu demo kendi anahtarını paylaşmaz; analiz için birinizin ücretsiz Gemini anahtarı gerekir. Soruları yeniden cevaplamanız gerekmez.</p>
+    {{ key_steps() }}
+    {% else %}
     <p class="lead mt-4">Cevaplarınız kaydedildi. Yapay zekâ hizmeti yanıt vermedi ya da kota doldu. Tekrar denediğinizde soruları yeniden cevaplamanız gerekmez.</p>
+    {% endif %}
     <form method="post" action="{{ url_for('main.analyze_couple_retry') }}" data-once>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="session_id" value="{{ session_id }}">
+      {% if needs_key %}{{ key_field(key_error) }}{% elif has_key %}{{ key_field(key_error, required=False) }}{% endif %}
       <div class="btn-row">
         <button class="btn btn--primary" type="submit" data-busy="Analiz hazırlanıyor">{{ icon("redo") }}<span>Tekrar dene</span></button>
         <a class="btn" href="{{ url_for('main.index') }}">Ana sayfaya dön</a>
       </div>
     </form>
   {% else %}
+    {% if needs_key %}
+    <p class="lead mt-4">Cevapların bu sayfada duruyor. Bu demo kendi anahtarını paylaşmaz; analiz için ücretsiz Gemini anahtarın gerekir. Soruları yeniden cevaplaman gerekmez.</p>
+    {{ key_steps() }}
+    {% else %}
     <p class="lead mt-4">Cevapların kaydedildi ve bu sayfada duruyor. Yapay zekâ hizmeti yanıt vermedi ya da kota doldu. Tekrar denediğinde soruları yeniden cevaplaman gerekmez.</p>
+    {% endif %}
     <form method="post" action="{{ url_for('main.test_single_post') }}" data-once>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="onay" value="1">
       <input type="hidden" name="username" value="{{ nickname }}">
       {% if show_name %}<input type="hidden" name="karta_ekle" value="1">{% endif %}
       {% for qid, answer in answers.items() %}<input type="hidden" name="{{ qid }}" value="{{ answer }}">{% endfor %}
+      {% if needs_key %}{{ key_field(key_error) }}{% elif has_key %}{{ key_field(key_error, required=False) }}{% endif %}
       <div class="btn-row">
         <button class="btn btn--primary" type="submit" data-busy="Analiz hazırlanıyor">{{ icon("redo") }}<span>Tekrar dene</span></button>
         <a class="btn" href="{{ url_for('main.index') }}">Ana sayfaya dön</a>
       </div>
     </form>
   {% endif %}
+  {% if has_key and not needs_key %}<p class="small mt-6">Anahtarın geçersiz ya da kotası dolmuş olabilir. Yukarıya yeni anahtar yapıştırıp tekrar deneyebilirsin.</p>{% endif %}
   <p class="small muted mt-6">Sorun sürerse birkaç dakika bekle. Aynı bağlantıdan dakikada en çok 5 deneme yapılabilir.</p>
 </div>
 {% endblock %}
