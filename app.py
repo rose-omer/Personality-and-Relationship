@@ -40,8 +40,8 @@ ANALYSIS_LIMIT = "5/minute;50/day"
 SHARE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{12}$")
 USERS = ("user1", "user2")
 OWNED_MAX = 20
-# Google AI Studio anahtarı: harf, rakam, - ve _ (bugün "AIza" ile başlar ve 39 karakterdir).
-API_KEY_RE = re.compile(r"^[A-Za-z0-9_-]{20,200}$")
+# AI Studio anahtarı: harf, rakam, nokta, - ve _ ("AQ." ya da eski "AIza" ile başlar).
+API_KEY_RE = re.compile(r"^[A-Za-z0-9._-]{20,300}$")
 API_KEY_SESSION = "gemini_key"
 
 with open(BASE_DIR / "questions.json", encoding="utf-8") as f:

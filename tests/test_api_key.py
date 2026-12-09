@@ -41,7 +41,7 @@ def test_single_test_asks_for_key_first(keyless):
 
 def test_key_page_explains_where_to_get_key(keyless):
     body = keyless.get("/anahtar").get_data(as_text=True)
-    assert "https://aistudio.google.com/apikey" in body
+    assert "https://aistudio.google.com/api-keys" in body
     assert "sunucuya ya da veritabanına yazılmaz" in body
 
 
@@ -55,6 +55,14 @@ def test_saving_key_redirects_to_safe_target(keyless):
 def test_open_redirect_is_blocked(keyless):
     response = keyless.post("/anahtar", data={"gemini_key": KEY, "sonra": "//evil.example"})
     assert response.headers["Location"] == "/"
+
+
+def test_new_dotted_key_format_is_accepted(keyless):
+    new_key = "AQ." + "Ab" * 30
+    response = keyless.post("/anahtar", data={"gemini_key": new_key})
+    assert response.status_code == 303
+    with keyless.session_transaction() as sess:
+        assert sess[API_KEY_SESSION] == new_key
 
 
 def test_invalid_key_is_rejected_and_not_stored(keyless):
@@ -76,7 +84,7 @@ def test_single_without_key_keeps_answers_and_asks_for_key(keyless, answers):
     body = response.get_data(as_text=True)
     assert response.status_code == 503
     assert 'name="gemini_key"' in body
-    assert "aistudio.google.com/apikey" in body
+    assert "aistudio.google.com/api-keys" in body
     # Anahtarla tekrar dene: aynı form, soru yeniden cevaplanmaz.
     retry = keyless.post("/test/single", data={**answers, "onay": "1", "gemini_key": KEY})
     assert retry.status_code == 303
