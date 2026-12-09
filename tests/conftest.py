@@ -41,7 +41,14 @@ class CountingAnalyzer(FakeAnalyzer):
 
 @pytest.fixture(autouse=True)
 def clean_env(monkeypatch):
-    for key in ("DATABASE_URL", "AI_FAKE", "RENDER", "GEMINI_MODEL"):
+    for key in (
+        "DATABASE_URL",
+        "AI_FAKE",
+        "RENDER",
+        "GEMINI_MODEL",
+        "GEMINI_API_KEY",
+        "GOOGLE_API_KEY",
+    ):
         monkeypatch.delenv(key, raising=False)
     # .env dosyası testleri etkilemesin.
     monkeypatch.setattr("app.load_dotenv", lambda: None)

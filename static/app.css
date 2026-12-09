@@ -1850,3 +1850,11 @@ fieldset.question {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Ziyaretçinin Gemini anahtarı: alma adımları */
+.key-steps {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: var(--space-2, 0.5rem);
+}
